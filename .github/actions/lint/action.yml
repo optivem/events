@@ -1,0 +1,37 @@
+name: 'Lint project'
+description: |
+  Stage check: run a project's linter (checkstyle, dotnet format or eslint).
+
+  Shared by the `local` job in _prerelease-pipeline.yml and every
+  *-commit-stage.yml, so both stages run the identical command. Edit the
+  command here, not in a caller.
+
+  Requires: the language runtime set up and, for npm projects, node_modules
+  installed (the compile action does that).
+
+inputs:
+  project:
+    description: 'Project directory: system (monolith), backend or frontend (multitier).'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Lint
+      shell: bash
+      working-directory: ${{ inputs.project }}
+      env:
+        PROJECT: ${{ inputs.project }}
+      run: |
+        set -euo pipefail
+        case "$PROJECT" in
+          backend)
+            ./gradlew checkstyleAll ;;
+          system-test/dotnet)
+            dotnet format Optivem.OptivemEvents.sln --verify-no-changes ;;
+          frontend)
+            npm run lint ;;
+          *)
+            echo "::error::lint: unknown project '$PROJECT'. Add it to .github/actions/lint/action.yml."
+            exit 1 ;;
+        esac

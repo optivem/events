@@ -1,0 +1,59 @@
+name: optivem-events-stub
+
+# The shared services (postgres, db-migrate, and the wiremock image) are declared once in
+# ./shared/compose.yml.
+include:
+  - ./shared/compose.yml
+
+services:
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3312:3000"
+    environment:
+      - BACKEND_API_URL=http://backend:8081
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  backend:
+    # Per-language tag: the project name above is shared by every language, so the default image name would be too.
+    image: optivem-events-typescript-multitier-backend:local
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    ports:
+      - "8312:8081"
+    environment:
+      - POSTGRES_DB_HOST=postgres
+      - POSTGRES_DB_PORT=5432
+      - POSTGRES_DB_NAME=app
+      - POSTGRES_DB_USER=app
+      - POSTGRES_DB_PASSWORD=app
+      - ALLOWED_ORIGINS=http://localhost:3312,http://frontend:3000
+      - JSONPLACEHOLDER_API_URL=http://external-system-stubs:8080/jsonplaceholder
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      external-system-stubs:
+        condition: service_started
+    networks:
+      - app-network
+
+  # WireMock with the external system stubs; the image and mounts are in ./shared/compose.yml.
+  external-system-stubs:
+    extends:
+      file: ./shared/compose.yml
+      service: wiremock
+    profiles: !reset []
+    ports:
+      - "9312:8080"
+
+networks:
+  app-network:
+    driver: bridge

@@ -1,0 +1,17 @@
+import type { Result } from '../../../../../common/result.js';
+import { success, failure } from '../../../../../common/result.js';
+import type { SystemError } from '../../../../port/dtos/errors/SystemError.js';
+
+export class HealthController {
+  constructor(private readonly baseUrl: string) {}
+
+  /** Readiness: answers 200 when the system is up and can serve requests. */
+  async checkReadiness(): Promise<Result<void, SystemError>> {
+    const response = await fetch(`${this.baseUrl}/health`);
+    if (response.ok) return success(undefined);
+    return failure({
+      message: `OptivemEvents API not ready (${this.baseUrl}/health): ${response.status} ${(await response.text()).slice(0, 300)}`,
+      fieldErrors: [],
+    });
+  }
+}

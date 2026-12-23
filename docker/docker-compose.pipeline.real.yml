@@ -1,0 +1,43 @@
+name: optivem-events-real
+
+# The shared services (postgres, db-migrate, and the wiremock image) are declared once in
+# ./shared/compose.yml.
+include:
+  - ./shared/compose.yml
+
+services:
+
+  frontend:
+    image: ${system_image_frontend:-ghcr.io/optivem/events/frontend:latest}
+    ports:
+      - "3311:3000"
+    environment:
+      - BACKEND_API_URL=http://backend:8081
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  backend:
+    image: ${system_image_backend:-ghcr.io/optivem/events/backend:latest}
+    ports:
+      - "8311:8081"
+    environment:
+      - POSTGRES_DB_HOST=postgres
+      - POSTGRES_DB_PORT=5432
+      - POSTGRES_DB_NAME=${POSTGRES_DB_NAME:-app}
+      - POSTGRES_DB_USER=${POSTGRES_DB_USER:-app}
+      - POSTGRES_DB_PASSWORD=${POSTGRES_DB_PASSWORD:-app}
+      - ALLOWED_ORIGINS=http://localhost:3311,http://frontend:3000
+      # JSONPlaceholder is a public test instance: no simulator, the system calls it directly.
+      - JSONPLACEHOLDER_API_URL=https://jsonplaceholder.typicode.com
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

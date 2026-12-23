@@ -1,0 +1,62 @@
+schema-version: 1
+project:
+    provider: github
+    url: https://github.com/optivem/events
+repo-strategy: mono-repo
+sonar:
+    organization: optivem
+system:
+    architecture: multitier
+    config: docker/systems.yaml
+    db-migration-path: system/db/migrations
+    backend:
+        path: backend
+        repo: optivem/events
+        lang: java
+        sonar-project: optivem_events-backend
+    frontend:
+        path: frontend
+        repo: optivem/events
+        lang: typescript
+        sonar-project: optivem_events-frontend
+system-test:
+    path: system-test
+    repo: optivem/events
+    lang: typescript
+    config: system-test/tests.yaml
+    sonar-project: optivem_events-system-test
+    paths:
+        at-test: system-test/tests/latest/acceptance
+        common: system-test/src/testkit/common
+        common-domain: system-test/src/testkit/common/domain
+        ct-test: system-test/tests/latest/contract
+        dsl-core: system-test/src/testkit/dsl/core
+        dsl-port: system-test/src/testkit/dsl/port
+        external-system-driver-adapter: system-test/src/testkit/driver/adapter/external
+        external-system-driver-port: system-test/src/testkit/driver/port/external
+        system-driver-adapter: system-test/src/testkit/driver/adapter
+        system-driver-adapter-shared: system-test/src/testkit/driver/adapter/shared
+        system-driver-port: system-test/src/testkit/driver/port
+    system-driver-adapter-channels:
+        api: system-test/src/testkit/driver/adapter/api
+        ui: system-test/src/testkit/driver/adapter/ui
+system-name: Optivem Events
+license: agpl-3.0
+template-ref: d0e02dd94e46c571bfd6dc52a4a3b99eb04b5572
+channels:
+    - api
+    - ui
+spec:
+    # Shared spec settings: the use cases live in a folder per use case,
+    # <specDir>/UC-NNN-<name>/acceptance-criteria.md (front matter + @UC-NNN.M Gherkin
+    # scenarios; use cases with status: planned are validated but not gated).
+    #
+    # This file has no results on purpose: the gate reports per language, never pooled,
+    # so one language can't hide another's gap. The results path comes from the
+    # gh-optivem config named with -c or GH_OPTIVEM_CONFIG (its system-test lang and path),
+    # e.g. `gh optivem spec status -c gh-optivem-monolith-dotnet.yaml`. The acceptance
+    # stage runs `gh optivem spec check` with the run's config in GH_OPTIVEM_CONFIG.
+    specDir: docs/use-cases
+    exclude:
+        - "**/legacy/**"
+    threshold: 90

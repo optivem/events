@@ -1,0 +1,66 @@
+plugins {
+	id 'java'
+	id 'checkstyle'
+	id 'org.sonarqube' version '7.6.0.18749'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+checkstyle {
+	toolVersion = '10.21.4'
+	configFile = file("${rootDir}/config/checkstyle/checkstyle.xml")
+}
+
+group = 'com.optivem.optivemevents.backend'
+version = '0.0.1-SNAPSHOT'
+description = 'OptivemEvents - Backend'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	// Mirror first: Gradle fails the build on a non-404 error (e.g. 429 Too Many Requests, 5xx) from a repository
+	// instead of trying the next one, so the rate-limited Maven Central is only asked for what the mirror lacks (404).
+	maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	// Boot 4 defaults to Jackson 3; this keeps the Jackson 2 ObjectMapper (MoneyJsonModule, gateways,
+	// ProblemDetail handlers) on the HTTP converters until the code moves to Jackson 3.
+	implementation 'org.springframework.boot:spring-boot-jackson2'
+
+	runtimeOnly 'org.postgresql:postgresql'
+
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+}
+
+// Lints every source set. CI calls this instead of
+// naming individual checkstyle tasks, so a new source set is linted the moment it is added —
+// scaffolded projects run the full `check`, and anything skipped here fails downstream instead.
+tasks.register('checkstyleAll') {
+	description = 'Runs checkstyle on all source sets (main).'
+	group = 'verification'
+	dependsOn tasks.withType(Checkstyle)
+}
+
+sonar {
+	properties {
+		property 'sonar.projectKey', 'optivem_events-backend'
+		property 'sonar.projectName', 'events-backend'
+		property 'sonar.organization', 'optivem'
+		property 'sonar.issue.ignore.multicriteria', 'e2,e3'
+		property 'sonar.issue.ignore.multicriteria.e2.ruleKey', 'java:S2638'
+		property 'sonar.issue.ignore.multicriteria.e2.resourceKey', '**/*ExceptionHandler*'
+		property 'sonar.issue.ignore.multicriteria.e3.ruleKey', 'docker:S8431'
+		property 'sonar.issue.ignore.multicriteria.e3.resourceKey', '**/Dockerfile'
+	}
+}

@@ -1,0 +1,39 @@
+name: 'Compile project'
+description: |
+  Stage check: install a project's dependencies and compile its production
+  sources (npm ci + typecheck, dotnet restore + build, or a Gradle compile).
+  The system tiers carry no tests of their own (system tests only), so there
+  is no test-source compile step.
+
+  Shared by the `local` job in _prerelease-pipeline.yml and every
+  *-commit-stage.yml, so both stages run the identical command. Edit the
+  command here, not in a caller.
+
+  Requires: the language runtime set up. Run this before the lint action: it
+  relies on the dependencies installed here.
+
+inputs:
+  project:
+    description: 'Project directory: system (monolith), backend or frontend (multitier).'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Compile
+      shell: bash
+      working-directory: ${{ inputs.project }}
+      env:
+        PROJECT: ${{ inputs.project }}
+      run: |
+        set -euo pipefail
+        case "$PROJECT" in
+          backend)
+            ./gradlew compileJava ;;
+          frontend)
+            npm ci
+            npm run typecheck ;;
+          *)
+            echo "::error::compile: unknown project '$PROJECT'. Add it to .github/actions/compile/action.yml."
+            exit 1 ;;
+        esac
