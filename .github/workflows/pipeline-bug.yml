@@ -1,0 +1,50 @@
+# Optivem: file a P0 Bug when one of the repo's pipeline workflows fails on the default branch or on a pushed tag (a tag-triggered pipeline, e.g. a release candidate), comment on a repeat
+# failure, and close the Bug on the first green run (on-green: close-flaky; with no fix commit referencing it, it also
+# labels the Bug flaky) (optivem/actions file-pipeline-bug). /optivem:implement then picks the Bug up like any ticket, with no pipeline scan.
+# Install: /optivem:setup writes it as .github/workflows/pipeline-bug.yml with the repo's pipeline workflow names
+# under workflow_run.workflows, and rewrites it when they change (preflight warns when a watched name no longer exists).
+#
+# The Bug gets the P0 label and joins no GitHub project, so no secret is needed (an issue with no native status counts as backlog).
+name: pipeline-bug
+
+on:
+  workflow_run:
+    workflows: ["_acceptance-stage","_acceptance-stage-docker-compose","_deploy-stage","_prod-stage","_qa-stage","acceptance-stage","acceptance-stage-docker-compose","backend-commit-stage","bump-patch-version","cleanup","frontend-commit-stage","prod-stage","push-side","qa-signoff","qa-stage"] # the names of your pipeline workflows
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: pipeline-bug-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+
+jobs:
+  file:
+    if: >-
+      (github.event.workflow_run.head_branch == github.event.repository.default_branch
+        || github.event.workflow_run.event == 'push')
+      && contains(fromJSON('["failure","timed_out","startup_failure","success"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A push run on another branch stays ignored: only the default branch and a head ref that is a tag file a Bug (the Bug names the tag).
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_branch }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Only an HTTP 404 means "not a tag"; any other failure (401/403, 5xx, network) fails the job, never reads as "not a tag".
+          if [ "$HEAD" = "$DEFAULT" ]; then echo "file=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if err="$(gh api "repos/$REPO/git/ref/tags/$HEAD" --silent 2>&1)"; then echo "file=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' <<<"$err"; then echo "$HEAD is not a tag in $REPO: no Bug filed"
+          else echo "::error::could not tell whether $HEAD is a tag in $REPO (the tag lookup failed, not a 404): $err"; exit 1; fi
+      - if: steps.scope.outputs.file == 'true'
+        uses: optivem/actions/file-pipeline-bug@v1
+        with:
+          labels: P0
+          on-green: close-flaky # close on the first green run; no fix commit since the red run: comment and label it flaky
